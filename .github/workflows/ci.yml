@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Phase 0-1: lint + typecheck each service. Tests (Phase 2-3),
+# docker build (Phase 6), and deploy (Phase 7) get added as the project grows.
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            cmd: npm run typecheck
+          - service: worker
+            cmd: npm run typecheck
+          - service: client
+            cmd: npm run lint && npm run build
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+      - run: npm ci
+      - run: ${{ matrix.cmd }}

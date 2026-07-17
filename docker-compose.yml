@@ -1,0 +1,68 @@
+# RailForge — service orchestration.
+# Today: `docker compose up postgres redis` boots the infra we need for Phases 3 & 5.
+# The api/worker/client services are wired but need Dockerfiles (added in Phase 6),
+# so a full `docker compose up` comes online then.
+
+services:
+  # --- Infrastructure (runnable now, official images) ---
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: railforge
+      POSTGRES_PASSWORD: railforge
+      POSTGRES_DB: railforge
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U railforge"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # --- App services (Dockerfiles added in Phase 6) ---
+  api:
+    build: ./api
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://railforge:railforge@postgres:5432/railforge
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: ./worker
+    environment:
+      DATABASE_URL: postgres://railforge:railforge@postgres:5432/railforge
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  client:
+    build: ./client
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
