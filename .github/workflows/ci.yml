@@ -19,6 +19,8 @@ jobs:
             cmd: npm run typecheck
           - service: client
             cmd: npm run lint && npm run build
+          - service: domain
+            cmd: npm run typecheck && npm run test
     defaults:
       run:
         working-directory: ${{ matrix.service }}
