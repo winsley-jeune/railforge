@@ -18,7 +18,9 @@ jobs:
           - service: worker
             cmd: npm run typecheck
           - service: client
-            cmd: npm run lint && npm run build
+            # client imports the domain SOURCE, so its deps (e.g. zod) must be
+            # installed too. Proper fix later: npm workspaces with hoisted deps.
+            cmd: npm --prefix ../domain ci && npm run lint && npm run build
           - service: domain
             cmd: npm run typecheck && npm run test
     defaults:
