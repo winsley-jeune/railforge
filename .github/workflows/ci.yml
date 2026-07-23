@@ -14,7 +14,8 @@ jobs:
       matrix:
         include:
           - service: api
-            cmd: npm run typecheck
+            # api imports the domain source, so install its deps (e.g. zod) too
+            cmd: npm --prefix ../domain ci && npm run typecheck
           - service: worker
             cmd: npm run typecheck
           - service: client

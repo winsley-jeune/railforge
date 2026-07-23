@@ -1,15 +1,45 @@
 import http from "node:http";
+import { computeBom,railingConfigSchema } from "@railforge/domain";
 
 const PORT = Number(process.env.PORT ?? 3001);
 
-const server = http.createServer((req, res) => {
+function sendJson(res: http.ServerResponse, status:number,data:unknown): void{
+  res.writeHead(status,{"content-type": "application/json"});
+  res.end(JSON.stringify(data))
+}
+
+const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/health") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ status: "ok", service: "api" }));
+    sendJson(res, 200, { status: "ok", service: "api" });
     return;
   }
-  res.writeHead(404, { "Content-Type": "application/json" });
-  res.end(JSON.stringify({ error: "not found" }));
+
+  if (req.method === "POST" && req.url === "/quote") {
+    let body = "";
+    for await (const chunk of req) {
+      body += chunk;
+    }
+
+    let raw: unknown;
+    try {
+      raw = JSON.parse(body);
+    } catch {
+      sendJson(res, 400, { error: "malformed JSON" });
+      return;
+    }
+
+    const result = railingConfigSchema.safeParse(raw);
+    if (!result.success) {
+      sendJson(res, 400, { error: "invalid config", issues: result.error.issues });
+      return;
+    }
+
+    const bom = computeBom(result.data);   
+    sendJson(res, 200, bom);               
+    return;
+  }                                        
+
+  sendJson(res, 404, { error: "not found" });  
 });
 
 server.listen(PORT, () => console.log(`api listening on :${PORT}`));
