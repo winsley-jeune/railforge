@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { CableDiameter, Mount, FittingKind } from "@railforge/domain";
+import type { CableDiameter, Mount, FittingKind, Bom } from "@railforge/domain";
 import { computeBom, railingConfigSchema } from "@railforge/domain"
 
 import "./App.css";
@@ -11,6 +11,9 @@ function App() {
   const [fittingKind, setFittingKind] = useState<FittingKind>("swageless");
   const [lengthFt, setLengthFt] = useState(20);
   const [posts, setPosts] = useState(4);
+  const [serverBom, setServerBom]= useState< Bom| null>(null)
+  const [loading, setLoading] = useState<boolean>(false)
+  const [error, setError] = useState<string | null>(null)
 
   const bom = useMemo(() => {
     const parsed = railingConfigSchema.safeParse({
@@ -20,11 +23,37 @@ function App() {
 
   }, [lengthFt, posts, cableDiameter, mount, fittingKind])
 
+
+async function getQuote(){
+  setLoading(true)
+  setError(null)
+  try{
+    const res= await fetch("http://localhost:3001/quote",{
+      method: "POST",
+      headers:{"content-Type":"application/json"},
+      body: JSON.stringify({lengthFt,posts,cableDiameter,mount,fittingKind})
+    })
+    if(!res.ok){
+      throw new Error(`Server returned ${res.status}`);
+
+    }
+    const data: Bom =await res.json();
+    setServerBom(data)
+
+
+  }catch(e){
+    setError(e instanceof Error ? e.message : "Request failed")
+
+  } finally{
+    setLoading(false)
+  }
+}
+
   return (
     <>
       <main>
         <div>
-          <h1>Configure your railing</h1>
+          {/* <h1>Configure your railing</h1> */}
           <form>
             <label>
               Length (ft)
@@ -77,6 +106,11 @@ function App() {
               </select>
             </label>
           </form>
+          <button type="button" onClick={getQuote} disabled={loading}>
+            {loading ? "Getting Quote" : "Get Official Quote"}
+          </button>
+          {error && <p> Error : {error}</p>}
+          {serverBom && <p>Server-verified total: ${serverBom.totalUsd.toFixed(2)}</p>}
         </div>
         <div>
           {bom ? (
